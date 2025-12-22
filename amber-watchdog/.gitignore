@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.local
+*.log
+coverage/
+.pulumi/
+.DS_Store
+*.tsbuildinfo
+response.json
+*.js

@@ -19,16 +19,16 @@ export async function main({ skipEnphase } = { skipEnphase: false }): Promise<vo
 
   const { cost, prices } = await amber.costsMeToExport();
 
-  const gridProfile = cost ? ZERO_EXPORT : NORMAL_EXPORT;
+  const gridProfile = ZERO_EXPORT; //cost ? ZERO_EXPORT : NORMAL_EXPORT;
 
   if (!skipEnphase) {
     await setEnphaseGridProfile({
       gridProfile,
     });
   }
-  await toggleSchedule(gridProfile === ZERO_EXPORT ? "ENABLED" : "DISABLED");
+  // await toggleSchedule(gridProfile === ZERO_EXPORT ? "ENABLED" : "DISABLED");
 
-  await tesla({ gridProfile, importPrice: prices.import.centsPerKwh });
+  // await tesla({ gridProfile, importPrice: prices.import.centsPerKwh });
 }
 
 if (require.main === module) {

@@ -77,8 +77,14 @@ async function changeGridProfile(options: {
 }) {
   const { token, gridProfileId, jar, client, systemId, userAgent = DEFAULT_USER_AGENT } = options;
   const url = `https://enlighten.enphaseenergy.com/service/activation_backend/api/gateway/v4/systems/${systemId}/envoys`;
-
-  await client.put(
+  console.log("changing grid profile to", url);
+  console.log({
+    grid_profile_id: gridProfileId,
+    serial_num: process.env.ENPHASE_SERIAL_NUMBER ?? "",
+    part_num: process.env.ENPHASE_PART_NUMBER ?? "",
+    ensemble_envoy: true,
+  });
+  const res = await client.put(
     url,
     [
       {
@@ -96,6 +102,7 @@ async function changeGridProfile(options: {
       },
     },
   );
+  console.log("[Enphase] Grid profile change response:", JSON.stringify(res.data, null, 2));
 }
 
 interface Envoys {
@@ -160,13 +167,13 @@ async function getStoredGridProfile(options: { tableName: string; systemId: stri
 
 async function putStoredGridProfile(options: { tableName: string; state: GridProfileState }) {
   const { tableName, state } = options;
-  const docClient = createDynamoClient();
-  await docClient.send(
-    new PutCommand({
-      TableName: tableName,
-      Item: state,
-    }),
-  );
+  // const docClient = createDynamoClient();
+  // await docClient.send(
+  //   new PutCommand({
+  //     TableName: tableName,
+  //     Item: state,
+  //   }),
+  // );
 }
 
 function getDesiredGridProfile(target: typeof ZERO_EXPORT | typeof NORMAL_EXPORT): {
@@ -236,15 +243,15 @@ async function setEnphaseGridProfile({
 
   console.log("Current grid profile:", currentGridProfileName);
 
-  if (currentGridProfileName === desiredGridProfile.profileName) {
-    console.log("Grid profile is already set to the desired value");
-    await persistProfileState(tableName, {
-      systemId,
-      profileName: currentGridProfileName,
-      updatedAt: new Date().toISOString(),
-    });
-    return;
-  }
+  // if (currentGridProfileName === desiredGridProfile.profileName) {
+  //   console.log("Grid profile is already set to the desired value");
+  //   await persistProfileState(tableName, {
+  //     systemId,
+  //     profileName: currentGridProfileName,
+  //     updatedAt: new Date().toISOString(),
+  //   });
+  //   return;
+  // }
 
   console.log("Applying desired grid profile via Enphase API");
   await changeGridProfile({

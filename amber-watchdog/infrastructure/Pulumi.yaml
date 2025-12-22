@@ -1,0 +1,10 @@
+name: amber-watchdog
+runtime:
+  name: nodejs
+  options:
+    packagemanager: npm
+description: amber-watchdog
+config:
+  pulumi:tags:
+    value:
+      pulumi:template: https://www.pulumi.com/ai/api/project/35464cb5-99df-44ba-8466-aad69cd55955.zip

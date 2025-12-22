@@ -17,12 +17,18 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@apollo/client": "^4.0.9",
+    "@aws-sdk/client-cognito-identity-provider": "^3.948.0",
+    "@aws-sdk/client-dynamodb": "^3.676.0",
+    "@aws-sdk/client-scheduler": "^3.676.0",
+    "@aws-sdk/lib-dynamodb": "^3.676.0",
+    "amazon-cognito-identity-js": "^6.3.16",
+    "aws-amplify": "^6.15.9",
     "axios": "^1.11.0",
     "axios-cookiejar-support": "^6.0.4",
     "dotenv": "^17.2.1",
-    "@aws-sdk/client-dynamodb": "^3.676.0",
-    "@aws-sdk/lib-dynamodb": "^3.676.0",
-    "@aws-sdk/client-scheduler": "^3.676.0",
+    "fast-srp-hap": "^2.0.4",
+    "jsdom": "^27.3.0",
     "tough-cookie": "^6.0.0"
   },
   "devDependencies": {

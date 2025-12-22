@@ -6,3 +6,4 @@ a.js
 a.sh
 infra/tesla-fleet-api/.env
 infra/tesla-fleet-api/Pulumi.*.yaml
+*.js

@@ -131,6 +131,59 @@ export async function getTeslaSiteId(accessToken: string) {
   return first.energy_site_id;
 }
 
+//grid_import_export
+export async function gridImportExport({
+  accessToken,
+  siteId,
+  gridImportExport,
+}: {
+  accessToken: string;
+  siteId: string;
+  gridImportExport: {
+    //Allow/disallow charging from the grid and exporting energy to the grid.
+    disallow_charge_grid: boolean;
+  };
+}) {
+  const req = await fetch(`${AUDIENCE}/api/1/energy_sites/${siteId}/grid_import_export`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(gridImportExport),
+  });
+  console.log({ siteId }, { accessToken }, await req.text());
+  // console.log(req.status, req.statusText, await req.text());
+  const json = await req.json();
+  if (!req.ok) throw new Error(`${req.status}: ${JSON.stringify(json)}`);
+  return json;
+}
+export async function operation({
+  accessToken,
+  siteId,
+  operation,
+}: {
+  accessToken: string;
+  siteId: string;
+  operation: {
+    default_real_mode: "self_consumption" | "autonomous";
+  };
+}) {
+  const req = await fetch(`${AUDIENCE}/api/1/energy_sites/${siteId}/operation`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(operation),
+  });
+  console.log({ siteId }, { accessToken }, await req.text());
+  // console.log(req.status, req.statusText, await req.text());
+  const json = await req.json();
+  if (!req.ok) throw new Error(`${req.status}: ${JSON.stringify(json)}`);
+  return json;
+}
+
 export async function adjustBackupReservePercent({
   accessToken,
   siteId,
@@ -185,6 +238,7 @@ export async function getBatteryLiveStatus({
   });
   const json = await req.json();
   if (!req.ok) throw new Error(`${req.status}: ${JSON.stringify(json)}`);
+  console.log({ json });
   return json as {
     response: {
       solar_power: number;

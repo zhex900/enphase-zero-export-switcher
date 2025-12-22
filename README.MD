@@ -135,3 +135,69 @@ pulumi destroy
 npm run lint
 npm run format
 ```
+
+# not charging battery
+
+There is no reason why it is not charging the battery. Amber says it is powering home via the battery. It should be in consuming model to charge the battery.
+
+To force charge, manual control to charge battery and switch it off again.
+
+There is still charging time in the day, weather is good.
+minimise grid charging
+
+if it is charging from grid,
+reduce reserve to 20%
+
+# when it is slow charging
+
+max is 5kW slow is 1.5kw
+
+there is room to charge faster [good weather, still have time in the day]
+manually force to charge.
+
+monitor wait until its charging the battery at 5kw
+stop the manual charge.
+
+when it is charging the battery from grid when there is solar
+it should be in self consuming mode.
+
+# bad state
+
+Charging from the gride at expensive rates
+Power from the grid when there is energy from the battery.
+send consume battery does not work
+discharge battery [at least it is not costing money]
+stop to see if it stop using the grid.
+it doesn't work. consume battery still charges from the grid.
+Not charging when there is solar
+Not charging faster when there is extra solar
+Export solar when there is negative charge.
+Not selling when the rates are good.
+
+Time based control must be off
+
+# Charging the battery at 5kW
+
+Use amber graphql to charge battery.
+It will start to charge from the grid and adjust itself until solar
+kicks in. Charge from grid should be zero.
+
+When to stop, 90%, end of the day, it is charging from the grid.
+STOP when it is charging from the grid. 0.1kW is okay, when the price is cheap.
+
+#
+
+Not charging from solar, solar is doing 0, using the battery only.
+send charge battery command.
+The problem is the solar is not generating enough power so it is charging from grid.
+
+Cloudy day
+
+On cloudy days, solar don't generate enough to export. So there is no need to set enphase to zero export.
+
+
+    			"powerState": "OFF_GRID_FROM_SOLAR",
+    			"powerStateDescription": "The grid looks pretty stable right now, so the most important job of your solar and battery is to support your home.",
+    			"powerStateAction": "SOLAR_TO_HOUSE",
+    			"powerStateActionTitle": "Powering your home",
+    			"powerStateActionDescription": "Powering your home using solar and your battery.",
