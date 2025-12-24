@@ -15,12 +15,14 @@ export async function saveMetrics({
   smartShiftStatus,
   weatherData,
   badState,
+  enphaseGridProfile,
   badStateReason,
   recommendedAction,
 }: {
   smartShiftStatus: SmartShiftStatus;
   weatherData: WeatherData;
   badState: boolean;
+  enphaseGridProfile: string | null;
   badStateReason: string;
   recommendedAction: string;
 }) {
@@ -35,6 +37,7 @@ export async function saveMetrics({
       badState,
       badStateReason,
       recommendedAction,
+      enphaseGridProfile,
       batteryOverrideValue: batteryOverridesInfo.effectiveOverride?.value,
       batteryOverrideState: batteryOverridesInfo.effectiveOverride?.state === 'active',
       batteryOverrideValidFrom: batteryOverridesInfo.effectiveOverride?.validFrom

@@ -1,4 +1,10 @@
-import { getTeslaSiteId, getToken, getTeslaSiteInfo, getBatteryLiveStatus } from './service.js';
+import {
+  getTeslaSiteId,
+  adjustBackupReservePercent,
+  getToken,
+  getTeslaSiteInfo,
+  getBatteryLiveStatus,
+} from './service.js';
 import type { Config } from '../../config/index.js';
 
 export const tesla = async (config: Config) => {
@@ -27,3 +33,19 @@ export const tesla = async (config: Config) => {
   //   console.log({ percentage_charged, backup_reserve_percent, battery_power, grid_power, solar_power, load_power });
   return { percentage_charged, backup_reserve_percent, battery_power, grid_power, solar_power, load_power };
 };
+
+export async function adjustBackupReserve(config: Config, backupReservePercent: number) {
+  const token = await getToken(config.tesla, config.cognito.username);
+
+  if (token === 'NO_TOKEN') {
+    console.warn('Tesla: no token found; skipping Tesla adjustments');
+    return;
+  }
+  const siteId = await getTeslaSiteId(config.tesla, token.access_token);
+  await adjustBackupReservePercent({
+    config: config.tesla,
+    accessToken: token.access_token,
+    siteId,
+    backupReservePercent,
+  });
+}

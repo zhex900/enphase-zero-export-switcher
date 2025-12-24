@@ -16,4 +16,3 @@ export const users = pgTable('users', {
 
 // Type exports
 export type User = typeof users.$inferSelect;
-export type NewUser = typeof users.$inferInsert;

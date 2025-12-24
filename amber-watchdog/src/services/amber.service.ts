@@ -202,7 +202,7 @@ fragment periodFields on MarketPeriod {
     const now = new Date();
     const validFrom = now.toISOString();
     const validTo = new Date(now.getTime() + durationMinutes * 60 * 1000).toISOString();
-
+    console.log('[AmberService] Adding battery override:', { overrideValue, durationMinutes, validFrom, validTo });
     const mutation = `
       mutation SmartShiftAddBatteryOverride($input: AddBatteryOverrideInput!) {
         smartshift {

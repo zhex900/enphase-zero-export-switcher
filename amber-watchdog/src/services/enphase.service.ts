@@ -4,6 +4,7 @@ import { CookieJar } from 'tough-cookie';
 import { Config } from '../config/index.js';
 import { createAmberService } from './amber.service.js';
 import { createWeatherService } from './weather.service.js';
+import { adjustBackupReserve } from './tesla/index.js';
 
 const DEFAULT_USER_AGENT = 'amber-watchdog/1.0.0';
 
@@ -148,9 +149,17 @@ export function createEnphaseService(config: Config) {
     // get smart shift status
     const amberService = createAmberService(config);
     const smartShiftStatus = await amberService.getSmartShiftStatus();
+    // console.log('[Enphase] Smart shift status:', JSON.stringify(smartShiftStatus, null, 2));
     const avgFeedInPrice = await amberService.getAvgFeedInPrice();
     const feedInPrice = smartShiftStatus.live.currentFeedInPrice;
-    console.log('[Enphase] Average feed-in price:', avgFeedInPrice, '¢/kWh', { feedInPrice });
+    console.log(
+      '[Enphase] Average feed-in price:',
+      avgFeedInPrice,
+      '¢/kWh',
+      { feedInPrice },
+      'sitePowerW:',
+      smartShiftStatus.live.sitePowerW
+    );
     // console.log('[Enphase] Smart shift status:', JSON.stringify(smartShiftStatus, null, 2));
 
     const normalExport = {
@@ -173,6 +182,7 @@ export function createEnphaseService(config: Config) {
         weather.remainingSunlightHours > 4 &&
         weather.cloudCoverMean > 60 &&
         weather.currentCloudCover > 60;
+
       if (allowExport) {
         console.log(
           '[Enphase] Sunny conditions (sunlight > 4h, low cloud cover). Using normal export despite negative feed-in price.'
@@ -186,16 +196,16 @@ export function createEnphaseService(config: Config) {
     return normalExport;
   }
 
-  async function autoAdjustGridProfile(): Promise<void> {
+  async function autoAdjustGridProfile(): Promise<string | null> {
     if (!config.features.enableEnphaseControl) {
       console.log('[Enphase] Enphase control disabled, skipping grid profile change');
-      return;
+      return null;
     }
     let isUpdating = await isProfileUpdating();
     console.log('[Enphase] Profile updating:', isUpdating);
     if (isUpdating) {
       console.log('[Enphase] Profile updating, skipping grid profile change');
-      return;
+      return 'profile_updating';
     }
 
     const desiredProfile = await calculateDesiredGridProfile();
@@ -205,14 +215,17 @@ export function createEnphaseService(config: Config) {
 
     if (currentProfile === desiredProfile.profileName) {
       console.log('[Enphase] Grid profile already set to desired value');
-      return;
+      return currentProfile;
     }
 
     console.log(`[Enphase] Applying grid profile ${desiredProfile.profileName} change via Enphase API`);
     await changeGridProfile(desiredProfile.profileId);
 
+    console.log('profile name:', desiredProfile.profileName);
+    // await adjustBackupReserve(config, desiredProfile.profileName.includes('10 kW Export Limit') ? 5 : 100);
     isUpdating = await isProfileUpdating();
     console.log('[Enphase] Profile updating:', isUpdating);
+    return desiredProfile.profileName;
   }
 
   return {

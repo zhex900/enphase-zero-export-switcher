@@ -4,7 +4,7 @@ import { sites } from './sites.js';
 // Settings table - each site has one settings record
 export const settings = pgTable('settings', {
   id: uuid('id').primaryKey().defaultRandom(),
-  siteId: uuid('site_id')
+  siteId: varchar('site_id', { length: 255 })
     .notNull()
     .references(() => sites.id, { onDelete: 'cascade' })
     .unique(),
@@ -49,4 +49,3 @@ export const settings = pgTable('settings', {
 
 // Type exports
 export type Setting = typeof settings.$inferSelect;
-export type NewSetting = typeof settings.$inferInsert;

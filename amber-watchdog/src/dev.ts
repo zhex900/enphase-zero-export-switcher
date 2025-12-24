@@ -21,7 +21,7 @@ async function main() {
     const weather = await weatherService.getForecast();
 
     const enphaseService = createEnphaseService(config);
-    await enphaseService.autoAdjustGridProfile();
+    const enphaseGridProfile = await enphaseService.autoAdjustGridProfile();
 
     const decisionEngine = createDecisionEngine(config);
     const badState = await decisionEngine.analyzeBadStates();
@@ -37,6 +37,7 @@ async function main() {
       smartShiftStatus: smartShiftStatus,
       weatherData: weather || {},
       badState: !!badState,
+      enphaseGridProfile,
       badStateReason: badState?.description || '',
       recommendedAction: badState?.recommendedAction || '',
     });

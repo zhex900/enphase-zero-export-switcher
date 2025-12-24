@@ -3,12 +3,9 @@ import { BadState } from '../types/index.js';
 import { COMMANDS, createAmberService } from './amber.service.js';
 import { createWeatherService } from './weather.service.js';
 import { tesla } from './tesla/index.js';
-import { createReadingService } from './db.service.js';
 
 const MINIMUM_BATTERY_CHARGE_PERCENTAGE = 5;
 export function createDecisionEngine(config: Config) {
-  const readingService = createReadingService(config);
-
   async function analyzeBadStates() {
     const amberService = createAmberService(config);
     const smartShiftStatus = await amberService.getSmartShiftStatus();
@@ -31,12 +28,6 @@ export function createDecisionEngine(config: Config) {
     const weatherService = createWeatherService(config);
     const weather = await weatherService.getForecast();
     console.log('[Enphase] Weather forecast:', weather);
-    const badStates: BadState[] = [];
-
-    // Save reading to database (if siteId is configured)
-    if (config.siteId) {
-      await readingService.saveReading(config.siteId, smartShiftStatus.live, teslaStatus, weather);
-    }
 
     console.log('[Decision] current state:', {
       sitePowerW,
@@ -48,10 +39,6 @@ export function createDecisionEngine(config: Config) {
       powerStateAction,
       percentage_charged: `${Math.round(teslaStatus?.percentage_charged)}%`,
     });
-    // save to database
-    if (config.siteId) {
-      await readingService.saveReading(config.siteId, smartShiftStatus.live, teslaStatus, weather);
-    }
 
     const SAFE_STATES = [
       'OFF_GRID_FROM_BATTERY', //
@@ -65,14 +52,16 @@ export function createDecisionEngine(config: Config) {
 
     // soloar not generating
     // this is possible when enphase is on zero export.
-    if (teslaStatus?.solar_power === 0 && sunlightIsGood) {
-      if (teslaStatus?.percentage_charged < 100 && currentGeneralUsagePrice < config.watchdog.minChargePriceCents) {
+    if (teslaStatus?.solar_power === 0 && weather && weather?.remainingSunlightHours > 4) {
+      console.log('[Decision] Solar not generating power, but there is light and no cloud coverage');
+      if (teslaStatus?.percentage_charged < 100 && currentGeneralUsagePrice < 20) {
         console.log('[Decision] Solar not generating power, but there is light and no cloud coverage');
+
         return {
           type: 'SOLAR_NOT_GENERATING',
           description: `Solar not generating power, battery is not full ${teslaStatus?.percentage_charged}% charged, but there is light and no cloud coverage`,
           severity: 'critical',
-          recommendedAction: COMMANDS.charge, // maybe self-consume
+          recommendedAction: COMMANDS.charge,
           threshold: config.watchdog.minChargePriceCents,
         };
       } else if (teslaStatus?.percentage_charged === 100) {
@@ -101,6 +90,10 @@ export function createDecisionEngine(config: Config) {
       // it is not charging from grid.
       console.log('[Decision] Current state is safe', { powerState });
 
+      // cancel override if it is set.
+      if (smartShiftStatus.batteryOverridesInfo.effectiveOverride) {
+        await amberService.cancelBatteryOverride();
+      }
       if ('POWERING_GRID_FROM_SOLAR' === powerState) {
         // if the price is better in the future, solar should charge the battery.
       }

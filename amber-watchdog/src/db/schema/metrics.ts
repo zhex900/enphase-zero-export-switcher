@@ -4,7 +4,7 @@ import { sites } from './sites.js';
 // Metrics table (formerly power_readings) - each site has its own metrics
 export const metrics = pgTable('metrics', {
   id: uuid('id').primaryKey().defaultRandom(),
-  siteId: uuid('site_id')
+  siteId: varchar('site_id', { length: 255 })
     .notNull()
     .references(() => sites.id, { onDelete: 'cascade' }),
   timestamp: timestamp('timestamp').defaultNow().notNull(),
@@ -41,13 +41,13 @@ export const metrics = pgTable('metrics', {
   batteryOverrideState: boolean('battery_override_state').default(false),
   batteryOverrideEstimatedStartDate: timestamp('battery_override_estimated_start_date'),
   batteryOverrideEstimatedEndDate: timestamp('battery_override_estimated_end_date'),
+
+  enphaseGridProfile: varchar('enphase_grid_profile', { length: 200 }),
 });
 
 // Type exports
 export type Metric = typeof metrics.$inferSelect;
-export type NewMetric = typeof metrics.$inferInsert;
 
 // Legacy export for backward compatibility
 export const powerReadings = metrics;
 export type PowerReading = Metric;
-export type NewPowerReading = NewMetric;

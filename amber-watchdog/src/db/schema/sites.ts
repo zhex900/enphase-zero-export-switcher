@@ -3,7 +3,8 @@ import { users } from './users.js';
 
 // Sites table - users can have many sites
 export const sites = pgTable('sites', {
-  id: uuid('id').primaryKey().defaultRandom(),
+  id: varchar('id', { length: 255 }).primaryKey().notNull(),
+  ambercConfigId: varchar('amber_config_id', { length: 255 }).notNull(),
   userId: uuid('user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
@@ -23,4 +24,3 @@ export const sites = pgTable('sites', {
 
 // Type exports
 export type Site = typeof sites.$inferSelect;
-export type NewSite = typeof sites.$inferInsert;
