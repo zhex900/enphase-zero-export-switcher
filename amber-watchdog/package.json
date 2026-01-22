@@ -5,21 +5,22 @@
   "type": "module",
   "main": "dist/index.js",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=20.0.0"
   },
   "scripts": {
     "build": "tsc",
+    "bundle": "esbuild src/index.ts --bundle --platform=node --target=node22 --outfile=dist/bundle.js --external:aws-sdk --format=esm",
+    "bundle:dev": "node esbuild.dev-handler.config.js",
+    "db:generate": "tsx --no-warnings node_modules/drizzle-kit/bin.cjs generate",
+    "db:push": "tsx --no-warnings node_modules/drizzle-kit/bin.cjs push",
+    "db:studio": "tsx --no-warnings node_modules/drizzle-kit/bin.cjs studio",
+    "dev": "tsx src/dev.ts",
+    "format": "prettier --write 'src/**/*.ts'",
+    "lint": "eslint src --ext .ts",
     "test": "vitest run",
-    "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:ui": "vitest --ui",
-    "lint": "eslint src --ext .ts",
-    "format": "prettier --write 'src/**/*.ts'",
-    "dev": "tsx src/dev.ts",
-    "bundle": "esbuild src/index.ts --bundle --platform=node --target=node22 --outfile=dist/bundle.js --external:aws-sdk --format=esm",
-    "db:push": "tsx --no-warnings node_modules/drizzle-kit/bin.cjs push",
-    "db:generate": "tsx --no-warnings node_modules/drizzle-kit/bin.cjs generate",
-    "db:studio": "tsx --no-warnings node_modules/drizzle-kit/bin.cjs studio"
+    "test:watch": "vitest"
   },
   "keywords": [
     "amber",
@@ -48,12 +49,14 @@
     "graphql": "^16.12.0",
     "postgres": "^3.4.5",
     "resend": "^6.6.0",
+    "sst": "3.17.25",
     "tough-cookie": "^6.0.0",
     "typescript": "^5.9.3",
     "zod": "^4.2.0"
   },
   "devDependencies": {
     "@swc/core": "^1.15.5",
+    "@types/aws-lambda": "8.10.159",
     "@types/node": "^25.0.2",
     "@types/pg": "^8.11.10",
     "@types/react": "^19.2.7",

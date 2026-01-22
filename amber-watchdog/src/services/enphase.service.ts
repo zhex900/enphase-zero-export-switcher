@@ -1,6 +1,8 @@
 import axios, { AxiosInstance } from 'axios';
 import { wrapper } from 'axios-cookiejar-support';
 import { CookieJar } from 'tough-cookie';
+import { DynamoDB } from '@aws-sdk/client-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { Config } from '../config/index.js';
 import { createAmberService } from './amber.service.js';
 import { createWeatherService } from './weather.service.js';
@@ -8,10 +10,22 @@ import { adjustBackupReserve } from './tesla/index.js';
 
 const DEFAULT_USER_AGENT = 'amber-watchdog/1.0.0';
 
+const SERVICE_NAME = 'enphase-session';
+// Session expires in 24 hours (Enphase sessions typically last a while)
+const SESSION_EXPIRATION_TIME = 24 * 60 * 60 * 1000;
+
 interface EnphaseAuth {
   token: string;
   jar: CookieJar;
   client: AxiosInstance;
+}
+
+interface StoredSession {
+  service: string;
+  key: string;
+  token: string;
+  cookieString: string;
+  expiresAt: number;
 }
 
 interface Envoys {
@@ -24,7 +38,119 @@ interface Envoys {
 }
 
 export function createEnphaseService(config: Config) {
+  const dynamoClient = DynamoDBDocumentClient.from(new DynamoDB({ region: config.aws.region }), {
+    marshallOptions: {
+      removeUndefinedValues: true,
+    },
+  });
+
+  async function loadSessionFromDynamoDB(): Promise<{ token: string; cookieString: string; expiresAt: number } | null> {
+    try {
+      const email = config.enphase.email!;
+      const response = await dynamoClient.send(
+        new GetCommand({
+          TableName: config.dynamodb.tableName,
+          Key: {
+            service: SERVICE_NAME,
+            key: email,
+          },
+        })
+      );
+
+      if (!response.Item) {
+        console.log('[Enphase] No session found in DynamoDB');
+        return null;
+      }
+
+      const item = response.Item as StoredSession;
+      const now = Date.now();
+
+      if (item.expiresAt <= now) {
+        console.log('[Enphase] Session in DynamoDB is expired');
+        return null;
+      }
+
+      console.log(
+        '[Enphase] Loaded session from DynamoDB (expires in',
+        Math.round((item.expiresAt - now) / 1000 / 60),
+        'minutes)'
+      );
+      return {
+        token: item.token,
+        cookieString: item.cookieString,
+        expiresAt: item.expiresAt,
+      };
+    } catch (error) {
+      console.error('[Enphase] Failed to load session from DynamoDB:', error);
+      return null;
+    }
+  }
+
+  async function saveSessionToDynamoDB(token: string, cookieString: string): Promise<void> {
+    try {
+      const email = config.enphase.email!;
+      const item: StoredSession = {
+        service: SERVICE_NAME,
+        key: email,
+        token,
+        cookieString,
+        expiresAt: Date.now() + SESSION_EXPIRATION_TIME,
+      };
+
+      await dynamoClient.send(
+        new PutCommand({
+          TableName: config.dynamodb.tableName,
+          Item: item,
+        })
+      );
+
+      console.log('[Enphase] Saved session to DynamoDB');
+    } catch (error) {
+      console.error('[Enphase] Failed to save session to DynamoDB:', error);
+    }
+  }
+
+  async function reconstructCookieJar(cookieString: string): Promise<CookieJar> {
+    const jar = new CookieJar();
+    // Parse and set cookies from the stored cookie string
+    const cookies = cookieString.split(/;\s*/);
+    for (const cookie of cookies) {
+      if (cookie.trim()) {
+        // Set cookie with proper domain
+        await jar.setCookie(cookie, 'https://enlighten.enphaseenergy.com/');
+      }
+    }
+    return jar;
+  }
+
   async function loginAndGetToken(): Promise<{ token: string; jar: CookieJar; client: AxiosInstance }> {
+    // Try to load existing session from DynamoDB
+    const cachedSession = await loadSessionFromDynamoDB();
+    if (cachedSession) {
+      const now = Date.now();
+      const bufferTime = 5 * 60 * 1000; // 5 minutes buffer
+
+      if (cachedSession.expiresAt > now + bufferTime) {
+        console.log(
+          '[Enphase] Using cached session (valid for',
+          Math.round((cachedSession.expiresAt - now) / 1000 / 60),
+          'more minutes)'
+        );
+        const jar = await reconstructCookieJar(cachedSession.cookieString);
+        const client = wrapper(
+          axios.create({
+            withCredentials: true,
+            headers: {
+              'User-Agent': DEFAULT_USER_AGENT,
+            },
+          })
+        );
+        return { token: cachedSession.token, jar, client };
+      }
+    }
+
+    // Session not found or expired, login again
+    console.log('[Enphase] No valid session, logging in...');
     const email = config.enphase.email!;
     const password = config.enphase.password!;
     const jar = new CookieJar();
@@ -46,6 +172,7 @@ export function createEnphaseService(config: Config) {
 
     // Compose Cookie header for the domain and find the token cookie
     let cookieHeader = await jar.getCookieString('https://enlighten.enphaseenergy.com/');
+
     if (!cookieHeader.includes('enlighten_manager_token_production=')) {
       // Fallback: if the cookie jar didn't capture the cookie, try to read Set-Cookie from response and set it manually
       const setCookie = loginRes.headers['set-cookie'] as string[] | string | undefined;
@@ -73,6 +200,9 @@ export function createEnphaseService(config: Config) {
     if (!tokenValue) {
       throw new Error('Unable to extract token value from cookie');
     }
+
+    // Save session to DynamoDB
+    await saveSessionToDynamoDB(tokenValue, cookieHeader);
 
     return { token: tokenValue, jar, client };
   }
@@ -153,6 +283,7 @@ export function createEnphaseService(config: Config) {
     const avgFeedInPrice = await amberService.getAvgFeedInPrice();
     const feedInPrice = smartShiftStatus.live.currentFeedInPrice;
     console.log(
+      smartShiftStatus.live,
       '[Enphase] Average feed-in price:',
       avgFeedInPrice,
       '¢/kWh',
@@ -173,17 +304,22 @@ export function createEnphaseService(config: Config) {
 
     // decide based on feed-in price, with simple sunny-hours override
     if (avgFeedInPrice <= 0 && feedInPrice < 0) {
+      // exporting to grid
+      if (smartShiftStatus.live.sitePowerW < 0) {
+        console.log('[Enphase] Solar is exporting, zero export');
+        return zeroExport;
+      }
       // if solar is not exporting, keep at it normal profile
       const weatherService = createWeatherService(config);
       const weather = await weatherService.getForecast();
       console.log('[Enphase] Weather forecast:', weather);
-      const allowExport =
+      const cloudyConditions =
         !!weather &&
         weather.remainingSunlightHours > 4 &&
         weather.cloudCoverMean > 60 &&
         weather.currentCloudCover > 60;
 
-      if (allowExport) {
+      if (cloudyConditions) {
         console.log(
           '[Enphase] Sunny conditions (sunlight > 4h, low cloud cover). Using normal export despite negative feed-in price.'
         );
@@ -222,7 +358,7 @@ export function createEnphaseService(config: Config) {
     await changeGridProfile(desiredProfile.profileId);
 
     console.log('profile name:', desiredProfile.profileName);
-    // await adjustBackupReserve(config, desiredProfile.profileName.includes('10 kW Export Limit') ? 5 : 100);
+    await adjustBackupReserve(config, desiredProfile.profileName.includes('10 kW Export Limit') ? 0 : 100);
     isUpdating = await isProfileUpdating();
     console.log('[Enphase] Profile updating:', isUpdating);
     return desiredProfile.profileName;

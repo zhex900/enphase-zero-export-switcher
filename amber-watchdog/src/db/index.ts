@@ -1,6 +1,7 @@
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import * as schema from './schema/index.js';
+import configJson from '../config/config.json' with { type: 'json' };
 
 let dbInstance: ReturnType<typeof drizzle> | null = null;
 
@@ -9,7 +10,7 @@ export function getDb() {
     return dbInstance;
   }
 
-  const connectionString = process.env.POSTGRES_URL;
+  const connectionString = configJson.POSTGRES_URL;
   if (!connectionString) {
     throw new Error('PostgreSQL connection string not configured');
   }

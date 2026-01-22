@@ -1,5 +1,4 @@
 import { Config } from '../config/index.js';
-import { BadState } from '../types/index.js';
 import { COMMANDS, createAmberService } from './amber.service.js';
 import { createWeatherService } from './weather.service.js';
 import { tesla } from './tesla/index.js';
@@ -56,14 +55,14 @@ export function createDecisionEngine(config: Config) {
       console.log('[Decision] Solar not generating power, but there is light and no cloud coverage');
       if (teslaStatus?.percentage_charged < 100 && currentGeneralUsagePrice < 20) {
         console.log('[Decision] Solar not generating power, but there is light and no cloud coverage');
-
-        return {
-          type: 'SOLAR_NOT_GENERATING',
-          description: `Solar not generating power, battery is not full ${teslaStatus?.percentage_charged}% charged, but there is light and no cloud coverage`,
-          severity: 'critical',
-          recommendedAction: COMMANDS.charge,
-          threshold: config.watchdog.minChargePriceCents,
-        };
+        //this should not happen.
+        // return {
+        //   type: 'SOLAR_NOT_GENERATING',
+        //   description: `Solar not generating power, battery is not full ${teslaStatus?.percentage_charged}% charged, but there is light and no cloud coverage`,
+        //   severity: 'critical',
+        //   recommendedAction: COMMANDS.charge,
+        //   threshold: config.watchdog.minChargePriceCents,
+        // };
       } else if (teslaStatus?.percentage_charged === 100) {
         console.log('[Decision] Solar not generating power, battery is full, but using grid power');
         return {

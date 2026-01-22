@@ -9,3 +9,6 @@ coverage/
 *.tsbuildinfo
 response.json
 *.js
+
+# sst
+.sst

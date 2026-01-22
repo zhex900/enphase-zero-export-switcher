@@ -30,35 +30,35 @@ export function createWatchdogService(config: Config) {
       return;
     }
 
-    await amberService.cancelBatteryOverride(overrideId);
+    await amberService.cancelBatteryOverride();
   }
 
   async function execute() {
     console.log('[Watchdog] Starting execution...');
 
-    await enphaseService.autoAdjustGridProfile();
+    // await enphaseService.autoAdjustGridProfile();
 
-    const status = await amberService.getSmartShiftStatus();
-    const weather = await weatherService.getForecast();
-    // console.log(JSON.stringify(status, null, 2));
-    console.log('[Watchdog] Current status:', {
-      powerState: status.live.powerState,
-      powerStateAction: status.live.powerStateAction,
-      batteryCharge: status.live.stateOfChargePercentage,
-      solarPower: status.live.solarPowerW,
-      importPrice: status.live.currentGeneralUsagePrice,
-      exportPrice: status.live.currentFeedInPrice,
-      weather,
-    });
+    // const status = await amberService.getSmartShiftStatus();
+    // const weather = await weatherService.getForecast();
+    // // console.log(JSON.stringify(status, null, 2));
+    // console.log('[Watchdog] Current status:', {
+    //   powerState: status.live.powerState,
+    //   powerStateAction: status.live.powerStateAction,
+    //   batteryCharge: status.live.stateOfChargePercentage,
+    //   solarPower: status.live.solarPowerW,
+    //   importPrice: status.live.currentGeneralUsagePrice,
+    //   exportPrice: status.live.currentFeedInPrice,
+    //   weather,
+    // });
 
-    const badStates = decisionEngine.analyzeBadStates(status);
-    // const currentOverride = status.batteryOverridesInfo.effectiveOverride;
+    // const badStates = decisionEngine.analyzeBadStates(status);
+    // // const currentOverride = status.batteryOverridesInfo.effectiveOverride;
 
-    console.log('[Watchdog] Bad states detected:', JSON.stringify(badStates, null, 2));
-    badStates.forEach((bs) => console.log(`  - ${bs.type}: ${bs.description}`));
+    // console.log('[Watchdog] Bad states detected:', JSON.stringify(badStates, null, 2));
+    // badStates.forEach((bs) => console.log(`  - ${bs.type}: ${bs.description}`));
 
-    const recommendedAction = decisionEngine.determineAction(status, badStates);
-    console.log('[Watchdog] Recommended action:', JSON.stringify(recommendedAction, null, 2));
+    // const recommendedAction = decisionEngine.determineAction(status, badStates);
+    // console.log('[Watchdog] Recommended action:', JSON.stringify(recommendedAction, null, 2));
 
     // if (!recommendedAction) {
     //   if (currentOverride && currentOverride.state === 'active') {

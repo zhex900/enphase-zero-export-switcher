@@ -188,18 +188,95 @@ export async function adjustBackupReservePercent({
   siteId: string;
   backupReservePercent: number;
 }) {
+  await sendEnergyEvent({
+    config,
+    accessToken,
+    event: {
+      sso_id: '30150622-598f-4993-945d-708bc5653016',
+      value: JSON.stringify({
+        reservePercent: backupReservePercent,
+        os: 'ios',
+        version: '26.1',
+        model: 'iPhone 14 Pro',
+        sessionId: '4da5199d-355f-41a1-a678-72c041d47adb',
+        country: 'AU',
+      }),
+      timestamp: new Date().toISOString(),
+      type: 'mobile_app_event_type_user_adjusted_backup_reserve_v2',
+    },
+  });
   const req = await fetch(`${config.audience}/api/1/energy_sites/${siteId}/backup`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessToken}`,
       'Content-Type': 'application/json',
+      'x-tesla-app-key': 'C25C3AD8AD083D124EB685199E2423FD7B868D70',
     },
     body: JSON.stringify({ backup_reserve_percent: backupReservePercent }),
   });
   const json = await req.json();
+  console.log({ json });
+  await sendEnergyEvent({
+    config,
+    accessToken,
+    event: {
+      sso_id: '30150622-598f-4993-945d-708bc5653016',
+      value: JSON.stringify({
+        shouldUseLocalTEDAPI: false,
+        os: 'ios',
+        version: '26.1',
+        model: 'iPhone 14 Pro',
+        sessionId: '4da5199d-355f-41a1-a678-72c041d47adb',
+        country: 'AU',
+      }),
+      timestamp: new Date().toISOString(),
+      type: 'command_energy_get_backup_events_success',
+    },
+  });
   if (!req.ok) throw new Error(`${req.status}: ${JSON.stringify(json)}`);
 }
 
+// https://owner-api.teslamotors.com/api/1/energy_sites/energy_event
+// request body {
+//     "din": "1707000-30-K--TG124217001R42",
+//     "event": {
+//         "sso_id": "30150622-598f-4993-945d-708bc5653016",
+//         "value": "{\"reservePercent\":100,\"os\":\"ios\",\"version\":\"26.1\",\"model\":\"iPhone 14 Pro\",\"sessionId\":\"4da5199d-355f-41a1-a678-72c041d47adb\",\"country\":\"AU\"}",
+//         "timestamp": "2026-01-06T01:46:39.340Z",
+//         "type": "mobile_app_event_type_user_adjusted_backup_reserve_v2"
+//     }
+// }
+
+export async function sendEnergyEvent({
+  config,
+  accessToken,
+  event,
+}: {
+  config: TeslaConfig;
+  accessToken: string;
+  event: {
+    sso_id: string;
+    value: string;
+    timestamp: string;
+    type: string;
+  };
+}) {
+  const req = await fetch(`${config.audience}/api/1/energy_sites/energy_event`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      din: '1707000-30-K--TG124217001R42',
+      event,
+    }),
+  });
+  const json = await req.json();
+  console.log({ json });
+  if (!req.ok) throw new Error(`${req.status}: ${JSON.stringify(json)}`);
+  return json;
+}
 export async function getTeslaSiteInfo({
   config,
   accessToken,

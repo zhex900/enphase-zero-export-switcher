@@ -2,6 +2,7 @@ import axios, { AxiosError, AxiosRequestConfig } from 'axios';
 import { Config } from '../config/index.js';
 import { AuthService, createAuthService } from './auth.service.js';
 import { SmartShiftStatus, OverrideValue, SmartShiftOverride, PriceInfo } from '../types/index.js';
+import { adjustBackupReserve } from './tesla/index.js';
 
 export const COMMANDS = {
   selfConsume: 'self-consume',
@@ -16,7 +17,7 @@ export function createAmberService(config: Config) {
   let authService: AuthService = createAuthService(config);
   const graphqlClient = axios.create({
     baseURL: 'https://backend.amber.com.au/graphql',
-    timeout: 5000,
+    timeout: 9000,
     headers: { 'content-type': 'application/json' },
   });
 
@@ -200,9 +201,26 @@ fragment periodFields on MarketPeriod {
     durationMinutes: number
   ): Promise<SmartShiftOverride> {
     const now = new Date();
-    const validFrom = now.toISOString();
-    const validTo = new Date(now.getTime() + durationMinutes * 60 * 1000).toISOString();
-    console.log('[AmberService] Adding battery override:', { overrideValue, durationMinutes, validFrom, validTo });
+    const validFrom = now
+      .toLocaleString('sv-SE', {
+        timeZone: 'Australia/Sydney',
+      })
+      .replace(' ', 'T');
+    const validTo = new Date(now.getTime() + durationMinutes * 60 * 1000)
+      .toLocaleString('sv-SE', { timeZone: 'Australia/Sydney' })
+      .replace(' ', 'T');
+    console.log('[AmberService] Adding battery override:', {
+      siteId: config.amber.siteId,
+      configId: config.amber.configId,
+      overrideValue,
+      durationMinutes,
+      validFrom,
+      validTo,
+    });
+    // if self-consume, set battery to 0%
+    if (overrideValue === COMMANDS.selfConsume) {
+      await adjustBackupReserve(config, 0);
+    }
     const mutation = `
       mutation SmartShiftAddBatteryOverride($input: AddBatteryOverrideInput!) {
         smartshift {
@@ -229,11 +247,13 @@ fragment periodFields on MarketPeriod {
         validTo,
       },
     });
+    console.log('[AmberService] Added battery override:', JSON.stringify(data, null, 2));
     return data.smartshift.addBatteryOverride;
   }
 
   async function cancelBatteryOverride(): Promise<void> {
     const status = await getSmartShiftStatus();
+    console.log('[AmberService] Status:', JSON.stringify(status, null, 2));
     const overrideId = status.batteryOverridesInfo.effectiveOverride?.overrideId;
     if (!overrideId) {
       console.log('[AmberService] No override found');
